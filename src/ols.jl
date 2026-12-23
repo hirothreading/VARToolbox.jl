@@ -105,9 +105,9 @@ function OLSmodel(y::AbstractVector, x::AbstractMatrix, const_::Integer = 1)
     if !isempty(x)
         size(x, 1) == nobs || throw(DimensionMismatch("x and y must have same # obs"))
     end
-    nvar = size(x, 2)
+    nvar = isempty(x) ? 0 : size(x, 2)
 
-    X = Matrix{Float64}(x)
+    X = isempty(x) ? zeros(nobs, 0) : Matrix{Float64}(x)
     if const_ == 1
         X = hcat(ones(nobs), X)
         nvar += 1
@@ -144,13 +144,14 @@ function OLSmodel(y::AbstractVector, x::AbstractMatrix, const_::Integer = 1)
     tmp = sige .* diag(xpxi)
     sigb = sqrt.(tmp)
     # Residual degrees of freedom (v4.0); v3.1 used `nobs` here.
-    tcrit = -tdis_inv(0.025, nobs - nvar)
+    # No interval or p-value exists without residual degrees of freedom.
+    dof = nobs - nvar
+    tcrit = dof > 0 ? -tdis_inv(0.025, dof) : NaN
     bint = hcat(beta .- tcrit .* sigb, beta .+ tcrit .* sigb)
     tstat = beta ./ sqrt.(tmp)
-    # OLSmodel.m (v4.0) guards `tdis_prb` against non-finite t-statistics
-    # because MATLAB's `betainc` errors on NaN; Julia's `_betainc` returns
-    # NaN, so the guard is unnecessary here. Documented for parity.
-    tprob = tdis_prb(tstat, nobs - nvar)
+    # As OLSmodel.m (v4.0): all-NaN if any t-statistic is non-finite.
+    tprob = dof > 0 && all(isfinite, tstat) ? tdis_prb(tstat, dof) :
+            fill(NaN, length(tstat))
 
     bstd_HW = _hac_std(resid, X, xpxi, nobs, nvar, 0)
     bstd_NW = _hac_std(resid, X, xpxi, nobs, nvar, floor(Int, 4 * ((nobs / 100)^(2 / 9))))

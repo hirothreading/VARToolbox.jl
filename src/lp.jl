@@ -40,10 +40,10 @@ Options for [`LPmodel`](@ref). Immutable; update with `@set`, exactly as for
 | `nsteps` | `40` | horizons `h = 1 … nsteps` |
 | `pctg` | `95` | confidence level for the bands |
 | `EXOG` | `nothing` | contemporaneous exogenous regressors |
-| `LAGS` | `nothing` | variables to include as lags (drives the constant, see below) |
+| `LAGS` | `nothing` | variables to include as lags |
 | `impact` | `0` | `0` one-standard-deviation shock, `1` unit shock |
 | `nlag` | `nothing` | **required**; number of lags of `LAGS` |
-| `const_` | `1` | deterministics passed to `VARmakexy` when building the lag block |
+| `const_` | `1` | deterministics, always included |
 """
 Base.@kwdef struct LPOptions
     nsteps::Int = 40
@@ -167,15 +167,15 @@ response is to a one-standard-deviation shock; `impact = 1` uses `S` as is.
     deterministic block explicitly in every case (`ChangeLog.md`, v4.0
     release, `LPmodel.m`); this port follows v4.0, appending
     `[1 t]`-type columns after `EXOG` when `LAGS` is absent. Results with
-    `LAGS` set are unchanged.
+    `LAGS` set are unchanged. Unlike v4.0, which always drops the first
+    `nlag` rows, the full sample is used when `LAGS` is absent.
 
 !!! warning "Bands are Normal, not bootstrapped, and use White errors"
     `INF`/`SUP` are `IR ± z * bstd_HW[1]` with `z` the Normal quantile at
     `pctg` — asymptotic, not a bootstrap, and with no Newey-West correction
-    for the serial correlation that overlapping horizons induce. Since
-    local-projection residuals are autocorrelated by construction for
-    `h > 1`, these bands are anti-conservative at longer horizons. That is
-    upstream's choice, replicated; see `LPout.h[hh].bstd_HW` for the
+    for the serial correlation that overlapping horizons induce by
+    construction for `h > 1`. That is VAR Toolbox 3.1's choice, replicated;
+    v4.0 uses Newey-West bands with bandwidth `h-1` (not ported); see `LPout.h[hh].bstd_HW` for the
     Newey-West errors MATLAB computes but does not use here.
 
 !!! warning "`EXOG`/`LAGS` row-count checks are unreachable upstream"
@@ -212,7 +212,8 @@ function LPmodel(ENDO::AbstractMatrix, S::AbstractMatrix, LPopt::LPOptions = LPo
         throw(DimensionMismatch("LAGS has different number of observations from ENDO"))
 
     nvarS = size(S, 2)
-    ntotcoeff = constant + nvarS + nvarEXOG + nvarLAGS * nlag
+    # Only the first column of S enters the regression.
+    ntotcoeff = constant + 1 + nvarEXOG + nvarLAGS * nlag
 
     if nvarLAGS > 0
         _, auxX = VARmakexy(Matrix{Float64}(LAGS), nlag, constant)
@@ -256,7 +257,9 @@ function LPmodel(ENDO::AbstractMatrix, S::AbstractMatrix, LPopt::LPOptions = LPo
         X = RHS[1:(end-hh+1), :]
         O = OLSmodel(Y, X, 0)
         nobse = length(Y)
-        tprob = tdis_prb(O.tstat, nobse - ntotcoeff)
+        dof = nobse - ntotcoeff
+        tprob = dof > 0 && all(isfinite, O.tstat) ? tdis_prb(O.tstat, dof) :
+                fill(NaN, length(O.tstat))
 
         hs[hh] = HorizonResult(nobse, O.beta, O.tstat, O.bstd,
                                O.bstd_NW,      # upstream stores NW under bstd_HW

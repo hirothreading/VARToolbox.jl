@@ -74,8 +74,8 @@ itself corrects a defect the port had replicated, the port adopts the fix
 *fixed* upstream code — `test/fixtures/phase9.mat` is generated from VAR
 Toolbox 4.0, not 3.1 — and records it in `PORTING_LOG.md` ("Phase 9"). The
 v3.1 fixtures stay in place; tests that used to pin a since-fixed value now
-assert the port no longer reproduces it. Fifteen such fixes were adopted
-from v4.0 in September 2026, among them `CommonSample`'s `lo`, the residual
+assert the port no longer reproduces it. Such fixes were adopted
+from v4.0 in September and December 2026, among them `CommonSample`'s `lo`, the residual
 degrees of freedom in `OLSmodel`/`VARmodel`/`ARDLmodel`, IV sample
 alignment, `shut`, lagged exogenous terms in `VARhd`, and `SR`'s draw index.
 The v4.0 API redesign is *not* adopted: the port keeps the v3.1 API.
@@ -130,10 +130,10 @@ Call sites: `SR.m:168,172`, `VARirband.m:177-179`, `VARvdband.m:162-164`,
 Every stochastic routine takes randomness through an explicit channel:
 
 ```julia
-f(...; rng::AbstractRNG = Random.default_rng(), draws = nothing)
+f(...; rng::AbstractRNG = Random.default_rng(), src::DrawSource)
 ```
 
-A non-`nothing` `draws` is consumed instead of sampling. This exists so that
+A `DrawSource` holding recorded draws is consumed instead of sampling. This exists so that
 MATLAB's own draws can be dumped to a fixture and fed into the Julia
 function, turning bootstrap and sign-restriction validation into **exact**
 golden-master checks at `rtol = 1e-10` rather than distributional
@@ -170,7 +170,8 @@ src/ols.jl             OLSmodel
 src/var.jl             VARmodel, VARoption, VARModel, EquationResult   [Phase 2]
 src/ardl.jl            ARDLmodel                                        [Phase 2]
 src/stats.jl           Stats/ (analytical part; display layer not ported)
-src/identification.jl  VARir, VARvd, VARhd, SR, SignRestrictions, VARdrawpost [Phase 3]
+src/identification.jl  VARir, VARvd, VARhd                              [Phase 3]
+src/signrestrictions.jl SR, SignRestrictions, VARdrawpost               [Phase 3]
 src/bands.jl           VARirband, VARvdband                             [Phase 4]
 src/lp.jl              LPmodel, LPoption, LPmakex                       [Phase 5]
 src/plotstubs.jl       zero-method stubs + docstrings for the plot layer [Phase 8]

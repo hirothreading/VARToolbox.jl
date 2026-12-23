@@ -75,8 +75,9 @@ function VARvdplot end
 
 Plot the historical decomposition from [`VARhd`](@ref) — one full-size figure
 per variable, saved as `[VARopt.figname]HD_<var#>.pdf`: stacked shock
-contributions ([`AreaPlot!`](@ref)) with the actual (demeaned) data overlaid
-as a black line (the sum of contributions), and year tick labels via
+contributions ([`AreaPlot!`](@ref)) with their sum overlaid as a black line
+labelled "Data (adj.)" — the data net of the initial condition, deterministics
+and exogenous terms — and year tick labels via
 [`DatesPlot!`](@ref) when `VARopt.firstdate` is set.
 
 Reads off `VARopt`: `vnames` (required), `snames` (falls back to `vnames`),

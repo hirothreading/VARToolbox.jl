@@ -49,6 +49,10 @@ function _artificial_data(VAR::VARModel, VARopt::VAROptions, src::DrawSource;
     constant = VAR.constant
     Ft = VAR.Ft
 
+    # Pre-sample rows: VARmodel drops max(nlag, nlag_ex) observations, so the
+    # artificial sample keeps that many and stays aligned with EXOG and IV.
+    npre = max(nlag, VAR.nlag_ex)
+
     Z = nothing
     if method == "bs"
         idx = ceil.(Int, size(resid, 1) .* vec(next_uniform!(src, nobs, 1)))
@@ -64,7 +68,7 @@ function _artificial_data(VAR::VARModel, VARopt::VAROptions, src::DrawSource;
             # single instrument, including the number of uniforms consumed.
             rr = 1 .- 2 .* (next_uniform!(src, nobs, 1) .> 0.5)
             u = resid .* (rr * ones(1, nvar))
-            Z = vcat(VAR.IV[1:nlag, :], VAR.IV[(nlag+1):end, :] .* rr)
+            Z = vcat(VAR.IV[1:npre, :], VAR.IV[(npre+1):end, :] .* rr)
         else
             rr = 1 .- 2 .* (next_uniform!(src, nobs, 1) .> 0.5)
             u = resid .* (rr * ones(1, nvar))
@@ -73,36 +77,28 @@ function _artificial_data(VAR::VARModel, VARopt::VAROptions, src::DrawSource;
         throw(ArgumentError("The method $method is not available"))
     end
 
-    y = zeros(nobs + nlag, nvar)
+    y = zeros(nobs + npre, nvar)
+    y[1:npre, :] = ENDO[1:npre, :]
     LAG = Float64[]
-    for jj in 1:nlag
-        y[jj, :] = ENDO[jj, :]
+    for jj in (npre-nlag+1):npre
         LAG = vcat(y[jj, :], LAG)
     end
-    T = collect(1.0:nobs)
 
     function lagplus(LAG, t_index)
-        if constant == 0
-            v = copy(LAG)
-        elseif constant == 1
-            v = vcat(1.0, LAG)
-        elseif constant == 2
-            v = vcat(1.0, T[t_index], LAG)
-        else
-            v = vcat(1.0, T[t_index], T[t_index]^2, LAG)
-        end
+        # The deterministic regressors are the leading columns of X.
+        v = vcat(VAR.X[t_index, 1:constant], LAG)
         VAR.nvar_ex != 0 && (v = vcat(v, VAR.X_EX[t_index, :]))
         return v
     end
 
     LAGplus = lagplus(LAG, 1)
-    for jj in (nlag+1):(nobs+nlag)
+    for jj in (npre+1):(nobs+npre)
         for mm in 1:nvar
-            y[jj, mm] = dot(LAGplus, Ft[:, mm]) + u[jj-nlag, mm]
+            y[jj, mm] = dot(LAGplus, Ft[:, mm]) + u[jj-npre, mm]
         end
-        if jj < nobs + nlag
+        if jj < nobs + npre
             LAG = vcat(y[jj, :], LAG[1:((nlag-1)*nvar)])
-            LAGplus = lagplus(LAG, jj - nlag + 1)
+            LAGplus = lagplus(LAG, jj - npre + 1)
         end
     end
     return y, Z

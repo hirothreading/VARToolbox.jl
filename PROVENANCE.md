@@ -30,8 +30,8 @@ port share, and those fixes have been adopted:
 |---|---|
 | Upstream commit whose fixes are adopted | `36e706a0b6af6a6a901ce7084e5502ab71b75f42` |
 | Fork directory | `v4dot0/` |
-| Record of what was and was not adopted | `PORTING_LOG.md`, "Phase 9" |
-| Fixture generated from v4.0 | `test/fixtures/phase9.mat` (`gen/gen_phase9.m`) |
+| Record of what was and was not adopted | `PORTING_LOG.md`, "Phase 9" and "Phase 10" |
+| Fixtures generated from v4.0 | `test/fixtures/phase9.mat`, `phase10.mat` (`gen/gen_phase9.m`, `gen_phase10.m`; the latter with MATLAB R2025b) |
 
 Every other fixture is still generated from `v3dot1/` at the commit above.
 

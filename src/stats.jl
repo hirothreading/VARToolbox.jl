@@ -156,9 +156,10 @@ Set values below the `pct`-th or above the `(100-pct)`-th percentile of each
 column to `NaN`.
 
 Percentiles use MATLAB's definition (Hazen/type-5) via `_prctile`, not
-Julia's default — see M1.
+Julia's default — see M1. `pct` must lie in (0, 50), as in v4.0.
 """
 function censor(X::AbstractMatrix, pct::Real)
+    0 < pct < 50 || throw(ArgumentError("censor: pct must be in (0, 50) (got $pct)"))
     OUT = fill(NaN, size(X))
     for ii in 1:size(X, 2)
         x = Vector{Float64}(X[:, ii])
@@ -185,11 +186,14 @@ than dropping any row containing a `NaN`.
     `CorrTable.m` also returns a cell-array `TABLE` and prints via `mprint`.
     The display layer is not ported — see PORTING_LOG.
 
-!!! warning "An exactly-zero correlation is not blanked upstream"
-    `CorrTable.m` blanks the upper triangle with
-    `CORR(find(triu(CORR))) = NaN`, and `find` returns only **non-zero**
-    entries. An upper-triangular correlation that is exactly `0.0`
-    therefore survives as `0.0` instead of becoming `NaN`. Replicated.
+!!! note "Upper triangle (upstream v4.0)"
+    The whole upper triangle is `NaN`. VAR Toolbox 3.1 left entries that
+    were exactly `0.0`. The diagonal is `NaN` for a constant column.
+
+!!! warning "Missing data: listwise deletion, unlike MATLAB"
+    With `pairwise = false`, rows containing a `NaN` are dropped. That is
+    what `CorrTable.m` documents, but its `corr(x)` call instead returns
+    `NaN` for every pair involving a column with missing data.
 """
 function CorrTable(x::AbstractMatrix; pairwise::Bool = false)
     n = size(x, 2)
@@ -204,12 +208,12 @@ function CorrTable(x::AbstractMatrix; pairwise::Bool = false)
         keep = .!vec(any(isnan, x, dims = 2))
         CORR = _corrmat(x[keep, :])
     end
-    # Blank the upper triangle -- but only non-zero entries, as `find` does.
-    for i in 1:n, j in i:n
-        CORR[i, j] != 0 && (CORR[i, j] = NaN)
+    # v4.0: blank the whole upper triangle; leave an undefined diagonal NaN.
+    for i in 1:n, j in (i+1):n
+        CORR[i, j] = NaN
     end
     for i in 1:n
-        CORR[i, i] = 1.0
+        isnan(CORR[i, i]) || (CORR[i, i] = 1.0)
     end
     return CORR
 end

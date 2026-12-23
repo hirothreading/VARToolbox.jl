@@ -120,10 +120,10 @@ function _irplot(IR, VARopt, INF, SUP; sr::Bool)
                   title = vnames[ii] * " to " * snames[jj])
         end
         FigName = filename * string(jj)
-        if quality == 1 && suptitle == 1
-            # VARirplot.m:96 labels the shock with vnames{jj} — an upstream
-            # slip replicated verbatim; SRirplot.m:97 uses snames{jj}.
-            lab = sr ? snames[jj] : vnames[jj]
+        if quality in (1, 2) && suptitle == 1
+            # v4.0 labels the shock with snames{jj}; VARirplot.m 3.1 used
+            # vnames{jj}.
+            lab = snames[jj]
             plot!(p; plot_title = _alphabet(jj) * ") IR to a shock to " * lab,
                   plot_titlefontsize = 14)
         end
@@ -189,7 +189,7 @@ function _vdplot(VD, VARopt; sr::Bool)
             # VARvdplot.m:90 reads the loop-terminal `ii`; SRvdplot.m prints a
             # fixed title.
             st = sr ? "Variance Decomposition" :
-                      _alphabet(nvars) * ") VD of " * vnames[nvars]
+                      _alphabet(1) * ") VD of " * vnames[nvars]
             plot!(p; plot_title = st, plot_titlefontsize = 14)
         end
         p = _with_legend_row(p, entries;
@@ -250,7 +250,7 @@ function _hdplot(HD::HDOutput, VARopt; sr::Bool)
         plot!(p; xlims = (1, nsteps), title = vnames[ii])
 
         entries = vcat(_area_legend_entries(snames),
-                       [("Data", (color = RGB(0.0, 0.0, 0.0), lw = 2))])
+                       [("Data (adj.)", (color = RGB(0.0, 0.0, 0.0), lw = 2))])
         FigName = filename * string(ii)
         if quality == 1 || quality == 2
             if suptitle == 1
@@ -267,7 +267,7 @@ function _hdplot(HD::HDOutput, VARopt; sr::Bool)
             # always crashes; `snames` is the evident intent. SRhdplot.m:83
             # genuinely (and buggily) labels with `vnames` — replicated.
             leg = sr ? vcat(_area_legend_entries(vnames),
-                            [("Data", (color = RGB(0.0, 0.0, 0.0), lw = 2))]) :
+                            [("Data (adj.)", (color = RGB(0.0, 0.0, 0.0), lw = 2))]) :
                        entries
             _inline_legend!(p, leg)
         end

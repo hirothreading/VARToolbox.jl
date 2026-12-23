@@ -17,9 +17,10 @@
 #                   warning only.
 
 [meta]
-updated = "2026-09-05"
+updated = "2026-12-23"
 matlab = "R2026a Update 3 (26.1.0.3276743)"
 source_commit = "7695feb9c72812e6f6f08c1288ccc8b927af0aa7"
+matlab_phase10 = "R2025b Update 5 (25.2.0.3177638)"
 source_commit_v4dot0 = "36e706a0b6af6a6a901ce7084e5502ab71b75f42"
 
 [fixtures.phase1]
@@ -28,6 +29,13 @@ generator = "gen/gen_phase1.m"
 sha256 = "9f003e3e23732511f48c837d9fb930c8e5bf6bd3224f9e04b48c58b91f87d532"
 content_sha256 = "a3153d425fca22f3c67e07e6b56269035e731cd8857e81601a065859f88f8ce1"
 bytes = 12049
+
+[fixtures.phase10]
+file = "phase10.mat"
+generator = "gen/gen_phase10.m"
+sha256 = "8b0daef2f4748bd7301ff6081c0ba85ad3db373850c2b50143453e9afd7130ec"
+content_sha256 = "5fc671c4dafc5a8795a4ecfe4e9704aedc397539572208e38d9461b216500a1b"
+bytes = 18033
 
 [fixtures.phase2]
 file = "phase2.mat"

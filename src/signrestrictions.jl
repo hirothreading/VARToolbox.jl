@@ -136,6 +136,18 @@ Returns `nothing` when the rotation budget is exhausted. Exactly
     sequence is unchanged whenever the restrictions are met within the
     budget, so recorded MATLAB draws still replay exactly.
 
+!!! note "Combining with an instrument (upstream v4.0 fix)"
+    When `VAR.Biv` is set (by [`VARir`](@ref) with `ident = "iv"`), the
+    remaining columns are rotated on the full-sample `VAR.sigma` and the
+    first column is `Biv` rescaled so that `B*B' == VAR.sigma`. VAR Toolbox
+    3.1 used `sigma_b`, the covariance of the instrument subsample, so
+    variance decompositions did not sum to 100 and, under `sr_mod = 1`, the
+    posterior draw of `sigma` never reached `B`.
+
+    `SIGN` must have exactly `nvar - 1` columns here; pad with zero columns
+    for shocks you do not restrict. (v4.0 accepts fewer columns but can then
+    return a repeated column, so that relaxation is not adopted.)
+
 !!! warning "Budget exhaustion is silent upstream"
     `SignRestrictions.m` sets `flag = 1` and returns `[]` when it exceeds
     `VARopt.sr_rot`; its `error(...)` call is **commented out** in the
@@ -169,7 +181,9 @@ function SignRestrictions(SIGN::AbstractMatrix, VAR::VARModel, VARopt::VAROption
             throw(DimensionMismatch("Matrix SIGN has the wrong dimension"))
         end
     else
-        sigma = VAR.sigma_b
+        # v4.0: rotate the full-sample VCV. v3.1 used `sigma_b`, the VCV of
+        # the instrument subsample, so B*B' != sigma.
+        sigma = VAR.sigma
         Biv = VAR.Biv
     end
 
@@ -194,6 +208,9 @@ function SignRestrictions(SIGN::AbstractMatrix, VAR::VARModel, VARopt::VAROption
         if whereToStart > 1
             C = Matrix(cholesky(Symmetric(sigma)).L)
             q = C \ Biv
+            # v4.0: C\Biv is not exactly unit-norm, because Biv was scaled
+            # with sigma_b.
+            q = q ./ norm(q)
             for _ in whereToStart:dy
                 r = next_normal!(src, dy, 1)
                 w = (Matrix{Float64}(I, dy, dy) - q * transpose(q)) * r
@@ -216,6 +233,9 @@ function SignRestrictions(SIGN::AbstractMatrix, VAR::VARModel, VARopt::VAROption
         if VARopt.sr_hor > 1
             # Local copy only -- the caller's options must not see this.
             opt_h = @set VARopt.nsteps = VARopt.sr_hor
+            # Check the responses of the rotation itself (as v4.0 does), not
+            # of whatever scheme the caller's `ident` names.
+            opt_h = @set opt_h.ident = "sign"
             VARh = @set VAR.B = termaa
             aux_irf, _ = VARir(VARh, opt_h)
         end
@@ -376,7 +396,7 @@ function SR(VAR::VARModel, SIGN::AbstractMatrix, VARopt::VAROptions;
             sd = post_draws === nothing ? nothing : post_draws[npost][1]
             fd = post_draws === nothing ? nothing : post_draws[npost][2]
             sigma_draw, Ft_draw, F_draw, Fcomp_draw =
-                VARdrawpost(VAR; rng = rng, sigma_draw = sd, Ft_draw = fd)
+                VARdrawpost(VAR; rng = src.rng, sigma_draw = sd, Ft_draw = fd)
             VARd = @set VARd.Ft = Ft_draw
             VARd = @set VARd.F = F_draw
             VARd = @set VARd.Fcomp = Fcomp_draw

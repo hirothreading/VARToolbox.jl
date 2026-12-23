@@ -163,8 +163,11 @@ end
     @test Vx.ntotcoeff == Int(H["vx_ntotcoeff"])
 
     IRx, Vxo = VARir(Vx, @set ox.ident = "exog")
-    @golden IRx    H["ir_exog"]
-    @golden Vxo.B  H["B_exog"]
+    # v4.0 scales the impact to one s.d. (Phase 10); v3.1 did not.
+    sdx = std(vec(EX))
+    @test !approxeq(IRx, H["ir_exog"])
+    @golden IRx ./ sdx    H["ir_exog"]
+    @golden Vxo.B ./ sdx  H["B_exog"]
     # exog fills only the first column of B.
     @test all(Vxo.B[:, 2:end] .== 0)
 

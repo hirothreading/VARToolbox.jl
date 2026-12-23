@@ -149,7 +149,7 @@ function generate_all_figures(outdir::AbstractString = FIGURES_DIR;
     end
 
     # GO_BQ1989.m:65-88 — Figure 1 of the paper, from the raw (point) IR:
-    # cumulated GDP + unemployment per shock, demand shock sign-flipped,
+    # cumulated GNP + unemployment per shock, demand shock sign-flipped,
     # dashed zero on the left panel, solid on the right (as upstream).
     nsteps = size(bq.IR, 1)
     p = plot(layout = (1, 2), size = FigSize(26, 8))
@@ -157,7 +157,7 @@ function generate_all_figures(outdir::AbstractString = FIGURES_DIR;
         E._matlab_axes!(sp)
     end
     plot!(p[1], 1:nsteps, cumsum(bq.IR[:, 1, 1]); linewidth = 2.5,
-          linecolor = cmap(1), label = "GDP Level")
+          linecolor = cmap(1), label = "GNP Level")
     plot!(p[1], 1:nsteps, bq.IR[:, 2, 1]; linewidth = 2.5,
           linecolor = cmap(2), label = "Unemployment")
     plot!(p[1], 1:nsteps, zeros(nsteps); linecolor = :black,
@@ -165,7 +165,7 @@ function generate_all_figures(outdir::AbstractString = FIGURES_DIR;
     plot!(p[1]; title = "Supply shock", legend = :topright,
           legend_background_color = :white)
     plot!(p[2], 1:nsteps, cumsum(-bq.IR[:, 1, 2]); linewidth = 2.5,
-          linecolor = cmap(1), label = "GDP Level")
+          linecolor = cmap(1), label = "GNP Level")
     plot!(p[2], 1:nsteps, -bq.IR[:, 2, 2]; linewidth = 2.5,
           linecolor = cmap(2), label = "Unemployment")
     plot!(p[2], 1:nsteps, zeros(nsteps); linecolor = :black,

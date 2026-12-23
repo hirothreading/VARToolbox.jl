@@ -928,6 +928,61 @@ not `nlag` (28, noted in Phase 3 here).
 `v4dot0/`. The fork's `CLAUDE.md` documents the subtree and the merge
 command for future upstream syncs.
 
+## Phase 10 — code-level audit against v4.0 (December 2026)
+
+Upstream had not moved since `36e706a`. Phase 9 worked from
+`ChangeLog.md`; this phase diffed the v3.1 and v4.0 *code* for every shared
+computation and checked the port against both. It found v4.0 changes Phase 9
+had missed or misclassified, and some defects of the port's own. Reference
+output is `phase10.mat`, generated from v4.0 by `gen/gen_phase10.m` (MATLAB
+R2025b); tests are in `test/test_phase10.jl`.
+
+### Adopted from v4.0
+
+| where | before | now |
+|---|---|---|
+| `SignRestrictions`/`SR` after an IV stage | rotated `sigma_b` (instrument subsample), so `B*B' != sigma`, FEVDs did not sum to 100, and under `sr_mod = 1` the drawn `sigma` never reached `B`. Phase 9 declined this as part of single-pass `sign+iv`, but the two-stage path runs the same lines | rotates `sigma`; `C\\Biv` normalised; column 1 proportional to `Biv` |
+| `VARir`, `ident = "exog"` | raw coefficient (one-unit shock), although `impact = 0` is documented as one s.d. | times the s.d. of the exogenous series (not in `ChangeLog.md`) |
+| `SignRestrictions` called directly, `sr_hor > 1` | checked responses under the caller's `ident` | checks the rotation itself |
+| `OLSmodel` | `tprob = 0` for an infinite t-statistic | all-`NaN` `tprob` if any t-statistic is non-finite |
+| `LPmodel`, multi-column `S` | `ntotcoeff` counted unused columns | counts the one used |
+| `CorrTable` | exactly-zero upper-triangle entries kept; diagonal forced to 1 | whole upper triangle `NaN`; undefined diagonal `NaN` |
+| `censor` | any `pct` | `pct` in (0, 50) |
+| `VARirplot`/`VARvdplot` super-titles | ignored at the default `quality`; shock labelled from `vnames`; VD panel letter from the last panel | shown; `snames`; "a" |
+| `VARhdplot` line label | "Data", though it is the sum of the shock contributions | "Data (adj.)" |
+
+### Fixed here, not upstream
+
+- **`nlag_ex > nlag`.** `VARhd`'s trend started at 1 although the sample
+  starts `nlag_ex - nlag` rows later, so `HD.endo` missed the data;
+  `ident = "iv"` and both band functions raised a dimension mismatch. All
+  now follow the estimation sample. Results for `nlag_ex <= nlag` are
+  unchanged. `HD` arrays still have `nobs + nlag` rows (as v4.0), so with
+  `nlag_ex > nlag` row `t` is date `t + nlag_ex - nlag`.
+- **`OLSmodel`/`LPmodel` with no residual degrees of freedom** raised inside
+  `beta_inv` after Phase 9; `tprob` and `bint` are now `NaN`. v4.0 raises.
+- **`SR(...; src = DrawSource(rng = r))`** drew the posterior from the global
+  RNG, so a seeded run was not reproducible.
+- **`AreaPlot!`** turned `NaN` padding into zeros (`NaN * false == 0.0` in
+  Julia), drawing a false ramp before the first observation.
+- **`DatesPlot!`** raised on samples too short for the requested ticks.
+
+### Known and left as is
+
+- v4.0 accepts `SIGN` with fewer than `nvar - 1` columns after an IV stage,
+  but can then return a repeated column: with a 4x1 `SIGN` on the
+  Gertler-Karadi data, 132 of 200 seeds gave a singular `B`. The port rejects it;
+  pad `SIGN` with zero columns.
+- `shut`: the shut variable's impact still feeds the other variables from
+  horizon 2 (v3.1 and v4.0).
+- `ident = "exog"` with `nlag_ex > 0`: the direct effect of the lagged
+  exogenous terms is not in the response (v3.1 and v4.0).
+- `LPmodel` without `LAGS` uses the full sample; v4.0 drops `nlag` rows.
+- `CorrTable(x)` with missing data deletes listwise, as upstream documents
+  but does not do.
+- Correction to Phase 9's open items: `dy - ds > 1` is not accepted
+  silently here; it raises `DimensionMismatch`.
+
 ## What remains
 
 Stated plainly rather than left implicit.

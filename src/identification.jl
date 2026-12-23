@@ -137,6 +137,18 @@ Set `VARopt.ident` before calling. `VARir` supports all five schemes:
     active, irrespective of `recurs`; `shut = 0` is unaffected. This port
     follows v4.0.
 
+!!! note "`ident = \"exog\"` is scaled to one standard deviation (upstream v4.0)"
+    With `impact = 0` the first column of `B` is the exogenous variable's
+    coefficient times its standard deviation. VAR Toolbox 3.1 used the raw
+    coefficient, a one-*unit* shock. `impact = 1` is unaffected. Only the
+    contemporaneous coefficient enters: with `nlag_ex > 0` the direct effect
+    of the lagged exogenous terms is **not** in the response (as upstream).
+
+!!! warning "`shut` does not remove the shut variable's impact on the others"
+    The shut variable's own response is zero at every horizon, but its
+    unreported impact response still feeds the other variables from horizon
+    2 onwards. Upstream behaviour (v3.1 and v4.0), replicated.
+
 !!! note "`ident = \"sign\"` requires `B` to be set already"
     Setting `ident = "sign"` by hand is not a working path — it raises.
     Go through [`SR`](@ref), which places `B` for you.
@@ -145,6 +157,9 @@ function VARir(VAR::VARModel, VARopt::VAROptions)
     ident = VARopt.ident
     if ident == "iv" && isempty(VAR.IV)
         error("You need to provide the data for the instrument in VAR (IV)")
+    end
+    if ident == "exog" && VAR.nvar_ex == 0
+        error("ident = \"exog\" needs a VAR estimated with an exogenous variable (EXOG)")
     end
 
     nsteps, impact, shut, recurs = VARopt.nsteps, VARopt.impact, VARopt.shut, VARopt.recurs
@@ -167,7 +182,8 @@ function VARir(VAR::VARModel, VARopt::VAROptions)
             # v4.0 (recover_B.m): select DATES, not a row count. The v3.1
             # shortcut `q = uq(end-length(p)+1:end,:)` is only right when
             # the instrument's missing observations are all leading.
-            IVtrim = VAR.IV[(nlag+1):end, :]
+            # The residuals start at max(nlag, nlag_ex) + 1.
+            IVtrim = VAR.IV[(max(nlag, VAR.nlag_ex)+1):end, :]
             keep = .!vec(any(isnan, hcat(up, IVtrim), dims = 2))
             p = up[keep]
             q = uq[keep, :]
@@ -203,7 +219,10 @@ function VARir(VAR::VARModel, VARopt::VAROptions)
             B[:, 1] = Bivv
         elseif ident == "exog"
             B = zeros(nvar, nvar)
-            B[:, 1] = VAR.F[:, VAR.constant+VAR.ncoeff+1]
+            # v4.0 (recover_B.m): one-s.d. shock, with the s.d. taken over
+            # the full input series. v3.1 used the raw coefficient.
+            B[:, 1] = VAR.F[:, VAR.constant+VAR.ncoeff+1] .*
+                      std(filter(!isnan, VAR.EXOG[:, 1]))
         else
             error("Identification incorrectly specified.\n" * _IDENT_HELP)
         end
@@ -272,7 +291,7 @@ Forecast error variance decomposition, in percent.
     and on `ident = "exog"` — the `exog` branch exists only in
     [`VARir`](@ref), so `exog` falls through to the generic
     "Identification incorrectly specified" error. Both are upstream
-    behaviour, not port limitations.
+    behaviour (VAR Toolbox 3.1); v4.0 lifts the `iv`/`exog` restriction (not ported).
 """
 function VARvd(VAR::VARModel, VARopt::VAROptions)
     ident = VARopt.ident
@@ -327,6 +346,7 @@ end
 
 Historical decomposition components from [`VARhd`](@ref). Every component is
 NaN-padded at the front so that all of them align with the original sample.
+(With `nlag_ex > nlag` the arrays start `nlag_ex - nlag` rows later.)
 
 | field | shape |
 |---|---|
@@ -362,7 +382,7 @@ the initial condition, the deterministics, and the exogenous variables.
 ordering as [`VARvd`](@ref), not [`VARir`](@ref)'s.
 
 !!! warning "Only `short`, `long` and `sign` are supported"
-    Raises on `ident = "iv"` and on `ident = "exog"`, matching upstream.
+    Raises on `ident = "iv"` and on `ident = "exog"`, matching VAR Toolbox 3.1 (v4.0 lifts this; not ported).
 
 !!! note "Exogenous contributions include the lagged exogenous terms (upstream v4.0 fix)"
     `HD.exo[:, :, ii]` is the contribution of exogenous variable `ii`
@@ -432,13 +452,15 @@ function VARhd(VAR::VARModel, VARopt::VAROptions)
         end
     end
 
+    # The trend regressors are read from X: when nlag_ex > nlag the first
+    # rows are dropped and the trend does not start at 1.
     HDtrend_big = zeros(nlag * nvar, nobs + 1)
     HDtrend = zeros(nvar, nobs + 1)
     if constant > 1
         TT = zeros(nlag * nvar)
         TT[1:nvar] = F[:, 2]
         for i in 2:(nobs+1)
-            HDtrend_big[:, i] = TT .* (i - 1) + Fcomp * HDtrend_big[:, i-1]
+            HDtrend_big[:, i] = TT .* VAR.X[i-1, 2] + Fcomp * HDtrend_big[:, i-1]
             HDtrend[:, i] = Icomp * HDtrend_big[:, i]
         end
     end
@@ -449,7 +471,7 @@ function VARhd(VAR::VARModel, VARopt::VAROptions)
         TT2 = zeros(nlag * nvar)
         TT2[1:nvar] = F[:, 3]
         for i in 2:(nobs+1)
-            HDtrend2_big[:, i] = TT2 .* ((i - 1)^2) + Fcomp * HDtrend2_big[:, i-1]
+            HDtrend2_big[:, i] = TT2 .* VAR.X[i-1, 3] + Fcomp * HDtrend2_big[:, i-1]
             HDtrend2[:, i] = Icomp * HDtrend2_big[:, i]
         end
     end

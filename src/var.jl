@@ -15,7 +15,7 @@
     VAROptions
 
 Flat options struct controlling everything downstream of [`VARmodel`](@ref):
-identification, error bands, and (once the plotting extension lands) figures.
+identification, error bands, and figures (via the Plots extension).
 Constructed with defaults by [`VARoption`](@ref).
 
 !!! important "Immutable by design (D3)"
@@ -47,7 +47,7 @@ Fields mirror `VARoption.m` one-for-one.
 | `ndraws` | `1000` | bootstrap / sign-restriction draws |
 | `mult` | `10` | progress-printing interval |
 | `pctg` | `95` | confidence level |
-| `method` | `"bs"` | `"bs"` standard bootstrap, `"wild"` wild bootstrap |
+| `method` | `"bs"` | `"bs"` standard bootstrap, `"wild"` wild bootstrap (required with `ident = "iv"`) |
 | `sr_hor` | `1` | horizons over which sign restrictions bind |
 | `sr_rot` | `500` | max rotations per draw |
 | `sr_draw` | `100000` | max total draws |

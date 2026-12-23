@@ -43,7 +43,10 @@ W = fixture("phase3b")
         B = SignRestrictions(SIGN, Vg2, osr; src = src)
 
         @test B !== nothing
-        @test approxeq(B, W["sr_B"]; rtol = IVTOL)
+        # v3.1 rotated sigma_b, the instrument-subsample VCV. The port follows
+        # v4.0 (full-sample VCV, see test_phase10.jl) and must NOT match.
+        @test !approxeq(B, W["sr_B"]; rtol = IVTOL)
+        @test isapprox(B * B', Vg2.sigma; rtol = 1e-10)
     end
 
     @testset "the randn(dy,1) draw site is actually exercised" begin
@@ -66,10 +69,11 @@ W = fixture("phase3b")
         src = DrawSource(normals = [Matrix{Float64}(a) for a in vec(W["sr_draws"])])
         B = SignRestrictions(SIGN, Vg2, osr; src = src)
 
-        # The first column of B must still be the instrument's, up to the
+        # The first column of B must still be the instrument's, up to scale
+        # (v4.0 renormalises it so that B*B' = sigma) and the
         # rotation's sign convention -- that is what the two-stage sequence
         # is for.
-        @test approxeq(abs.(B[:, 1]), abs.(vec(Vg2.Biv)); rtol = 1e-6)
+        @test approxeq(B[:, 1] ./ B[1, 1], vec(Vg2.Biv) ./ Vg2.Biv[1]; rtol = 1e-6)
 
         # The remaining columns satisfy the imposed signs.
         for j in 1:size(SIGN, 2)

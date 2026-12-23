@@ -109,10 +109,10 @@ end
 """
     blanchard_quah_1989(; ndraws=1000, band_src=nothing)
 
-Blanchard & Quah (1989, AER), Figure 2: a bivariate VAR in GDP growth and
+Blanchard & Quah (1989, AER), Figure 2: a bivariate VAR in GNP growth and
 unemployment, 8 lags, **long-run** restrictions, 40-step horizon.
 
-The paper's figure plots the *cumulated* GDP response, and flips the sign of
+The paper's figure plots the *cumulated* GNP response, and flips the sign of
 the demand shock; both are reproduced in the returned `fig2_*` series.
 """
 function blanchard_quah_1989(; ndraws::Int = 1000, band_src = nothing,

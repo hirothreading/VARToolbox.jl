@@ -150,7 +150,7 @@ Inverse t CDF with `a` degrees of freedom, via `beta_inv`. Matches
     exact answer is `0`; this port reproduces that to 16 significant digits.
 
     The error is negligible in the tails, so `OLSmodel`'s use of
-    `tdis_inv(0.025, nobs)` for confidence intervals is unaffected. If you
+    `tdis_inv(0.025, nobs - nvar)` for confidence intervals is unaffected. If you
     need an accurate central quantile, use `quantile(TDist(a), p)`.
 """
 function tdis_inv(p, a::Real)
@@ -267,7 +267,8 @@ end
     nanmax(x); nanmin(x)
 
 `Auxiliary/nanmax.m` and `nanmin.m` are legacy shims that simply forward to
-MATLAB's `max`/`min`, which already ignore NaN. Provided for API parity.
+MATLAB's `max`/`min`, which already ignore NaN. **These reduce over the
+whole array**, whereas MATLAB's reduce each column.
 """
 nanmax(x::AbstractArray) = maximum(v for v in x if !isnan(v))
 nanmin(x::AbstractArray) = minimum(v for v in x if !isnan(v))

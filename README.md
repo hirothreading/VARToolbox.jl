@@ -14,7 +14,7 @@ Licensed **GPL-3.0**, inherited from the original. See
 ## Status
 
 The estimation and inference pipeline is complete and validated against the
-MATLAB original. **2,685 tests pass**, almost all of them exact
+MATLAB original. **Over 2,800 tests pass**, almost all of them exact
 golden-master comparisons at `rtol = 1e-10` against output dumped from
 MATLAB R2026a.
 
@@ -25,7 +25,7 @@ alignment with a gappy instrument, `shut`, lagged exogenous terms in the
 historical decomposition, the sign-restriction rotation budget, the
 posterior-draw residuals and the draw index in `SR`, the wild bootstrap
 with several instruments, and more. Each fix is validated against the
-v4.0 MATLAB code itself (`test/fixtures/phase9.mat`). The v4.0 *API
+v4.0 MATLAB code itself (`test/fixtures/phase9.mat`, `phase10.mat`). The v4.0 *API
 redesign* is not ported — see [Upstream versions](#upstream-versions).
 
 All four published replications shipped with the toolbox reproduce exactly:
@@ -51,6 +51,13 @@ against MATLAB R2026a's own rendering.
 
 Not ported: the text-table printing functions and `SummStats`. See
 [Scope](#scope) below.
+
+## Installation
+
+```julia
+using Pkg
+Pkg.add("VARToolbox")
+```
 
 ## Quick start
 
@@ -139,7 +146,8 @@ preserved. `HD.shock` follows `VD`'s convention, not `IR`'s.
 ## Identification schemes
 
 Set `VARopt.ident` before calling. Support differs by function — this
-matrix is upstream's, not a port limitation:
+matrix is VAR Toolbox 3.1's (v4.0 also computes VD and HD under `iv` and
+`exog`; that is not ported):
 
 | `ident` | `VARir` | `VARvd` | `VARhd` |
 |---|---|---|---|
@@ -160,7 +168,8 @@ matrix is upstream's, not a port limitation:
   `ident = "sign"` by hand.
 - **Combining IV and sign restrictions** is a two-stage sequence: run
   `VARir` with `ident = "iv"` so `Biv` is populated, then call `SR` with a
-  `SIGN` matrix that omits that shock's column.
+  `SIGN` matrix that omits that shock's column. `B` satisfies
+  `B*B' = sigma`, with first column proportional to `Biv` (v4.0 fix).
 
 ## Reproducibility
 
@@ -180,12 +189,12 @@ Upstream (<https://github.com/ambropo/VAR-Toolbox>) released **v4.0** in
 June 2026 and a bug-fix commit in August 2026. v4.0 is an API redesign —
 `VARmodel(ENDO, nlag, const, VARopt, …)` performs identification and
 inference itself, and `VARir`/`VARvd`/`VARhd`/`VAR*band` no longer exist.
-This package keeps the **v3.1 API** it was ported from, but adopts every
-v4.0 fix to a computation the two versions share. The full list, with what
+This package keeps the **v3.1 API** it was ported from, but adopts v4.0's
+fixes to the computations the two versions share. The full list, with what
 was deliberately *not* adopted (the API redesign, the moving block
 bootstrap, single-pass `sign+iv`, narrative restrictions, LP-IV, the
 `const = 3` removal, an undocumented IV sign convention), is in
-[`PORTING_LOG.md`](PORTING_LOG.md), "Phase 9".
+[`PORTING_LOG.md`](PORTING_LOG.md), "Phase 9" and "Phase 10".
 
 Behaviour that changed relative to VAR Toolbox 3.1 as a result:
 
@@ -207,6 +216,10 @@ Behaviour that changed relative to VAR Toolbox 3.1 as a result:
 | `MovAvgCent`, `MovCorrCent` | all-NaN on too-short input | error |
 | `PairCorr` | unguarded logs | warn and skip on non-positive levels |
 | `DatesPlot`, monthly | `0.0833` step, fractional ticks | exact `1/12` |
+| `SR`/`SignRestrictions` after an IV stage | rotated `sigma_b`; FEVDs did not sum to 100 | rotates `sigma`; they do |
+| `VARir`, `ident="exog"`, `impact = 0` | one-unit shock | one-standard-deviation shock |
+| `CorrTable` | exactly-zero upper-triangle entries kept | whole upper triangle `NaN` |
+| `censor` | any `pct` | `pct` must be in (0, 50) |
 
 ## Deliberate deviations from the MATLAB source
 
@@ -224,7 +237,7 @@ v4.0 fixes above, three places deviate deliberately:
    here; upstream places them after an `error(...)` call.
 
 Renamed because `const` is reserved in Julia: `VAR.const` → `VAR.constant`,
-`HD.const` → `HD.constant`, and the `const_` keyword argument.
+`HD.const` → `HD.constant`, and the `const_` argument.
 
 ## Scope
 
@@ -265,8 +278,8 @@ creation timestamp into every `.mat` header, so it changes on any
 regeneration even when the data is identical.
 
 Regenerating fixtures does need MATLAB and a checkout of the fork:
-`gen_phase1..7.m` read its `v3dot1/`, `gen_phase9.m` (the v4.0 fixes) reads
-its `v4dot0/`.
+`gen_phase1..7.m` read its `v3dot1/`, `gen_phase9.m` and `gen_phase10.m`
+(the v4.0 fixes) read its `v4dot0/`.
 
 ```bash
 matlab -batch "addpath('test/fixtures/gen'); gen_phase1('test/fixtures')"

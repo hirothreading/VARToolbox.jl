@@ -151,7 +151,10 @@ function AreaPlot!(sp, X::AbstractMatrix; labels = nothing)
     # both in cmap order with no edge line. MATLAB's area() stacks columns
     # cumulatively; NaN rows (e.g. VARhd's first nlag observations) stay NaN
     # through the row-wise cumsum and render as gaps, as in MATLAB.
-    for (part, labelled) in ((Xf .* (Xf .> 0), true), (Xf .* (Xf .< 0), false))
+    # (Julia's NaN * false is 0, so the parts are not formed by masking.)
+    pos = map(v -> isnan(v) ? NaN : max(v, 0.0), Xf)
+    neg = map(v -> isnan(v) ? NaN : min(v, 0.0), Xf)
+    for (part, labelled) in ((pos, true), (neg, false))
         C = cumsum(part, dims = 2)
         for k in 1:nser
             lower = k == 1 ? zeros(n) : C[:, k - 1]
@@ -191,7 +194,7 @@ function _date_ticks(fo::Real, nobs::Integer, nticks::Real, frequency::AbstractS
         lo = fo + nobs - 1
         labyear = collect(fo:lo)
         nobslabyear = length(labyear)
-        tick = _round_half_away(nobs / nticks)
+        tick = max(1, _round_half_away(nobs / nticks))
         tick_max = floor(Int, nticks) * tick
         lo_new = lo
         for _ in 1:(tick_max - nobslabyear)
@@ -216,7 +219,7 @@ function _date_ticks(fo::Real, nobs::Integer, nticks::Real, frequency::AbstractS
         nobslabyear = length(labyear)
         lo_year = (lo - floor(lo) == 0.75) ? floor(lo) + 1 : floor(lo)
         nobs_year = lo_year - fo_year + 1
-        tick = _round_half_away(nobs_year / nticks)
+        tick = max(1, _round_half_away(nobs_year / nticks))
         if floor(nticks) == nticks
             tick_max = floor(Int, nticks) * (tick * per)
         else
@@ -240,7 +243,7 @@ function _date_ticks(fo::Real, nobs::Integer, nticks::Real, frequency::AbstractS
         labyear = floor.(collect(fo:(1/12):lo))
         nobslabyear = length(labyear)
         nobs_year = lo_year - fo_year + 1
-        tick = _round_half_away(nobs_year / nticks)
+        tick = max(1, _round_half_away(nobs_year / nticks))
         if floor(nticks) == nticks
             tick_max = floor(Int, nticks) * (tick * per)
         else

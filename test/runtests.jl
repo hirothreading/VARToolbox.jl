@@ -204,4 +204,5 @@ end
     include("test_phase7.jl")
     include("test_phase8.jl")
     include("test_phase9.jl")
+    include("test_phase10.jl")
 end
